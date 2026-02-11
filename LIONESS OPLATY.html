@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Фірма</title>
+
+<style>
+
+body{
+    margin:0;
+    font-family:Arial;
+    display:flex;
+    background:#0a1c3a;
+    color:white;
+}
+
+.sidebar{
+    width:220px;
+    background:#0f2a5c;
+    min-height:100vh;
+    padding:20px;
+}
+
+.logo{
+    font-size:24px;
+    font-weight:bold;
+    margin-bottom:30px;
+}
+
+.menu button{
+    width:100%;
+    padding:14px;
+    margin:8px 0;
+    background:#1c3a70;
+    color:white;
+    border:1px solid #1e90ff;
+    border-radius:6px;
+    cursor:pointer;
+}
+
+.content{
+    flex:1;
+    padding:25px;
+}
+
+table{
+    width:100%;
+    border-collapse:collapse;
+    background:white;
+    color:black;
+    margin-bottom:20px;
+}
+
+th,td{
+    border:2px solid black;
+    padding:8px;
+}
+
+td input{
+    width:100%;
+    border:none;
+}
+
+.addBtn{
+    padding:6px 10px;
+    border:none;
+    border-radius:6px;
+    background:#1e90ff;
+    color:white;
+    cursor:pointer;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="sidebar">
+<div class="logo">LIONESS</div>
+
+<div class="menu">
+<button onclick="openSection('payments')">Оплати фірми</button>
+<button onclick="openSection('income')">Виторг фірми</button>
+</div>
+</div>
+
+<div class="content">
+
+<h2 id="title">Оберіть розділ</h2>
+
+<input type="month" id="month" onchange="monthChanged()">
+
+<div id="calendar"></div>
+
+</div>
+
+<script>
+
+let currentSection="";
+
+function openSection(section){
+
+    currentSection = section;
+
+    title.innerText =
+        section==="payments" ? "Оплати фірми" : "Виторг фірми";
+
+    let today = new Date();
+    let y = today.getFullYear();
+    let m = String(today.getMonth()+1).padStart(2,"0");
+
+    month.value = `${y}-${m}`;
+
+    generateMonth();
+}
+
+function monthChanged(){
+    calendar.innerHTML="";
+    generateMonth();
+}
+
+function generateMonth(){
+
+    calendar.innerHTML="";
+    if(!month.value) return;
+
+    let [year,monthNum]=month.value.split("-");
+    let monthIndex=parseInt(monthNum)-1;
+
+    /* ========= ОПЛАТИ ========= */
+
+    if(currentSection==="payments"){
+
+        const months=["Січень","Лютий","Березень","Квітень","Травень","Червень",
+        "Липень","Серпень","Вересень","Жовтень","Листопад","Грудень"];
+
+        let block=document.createElement("div");
+
+        let title=document.createElement("h2");
+        title.innerText=`${months[monthIndex]} ${year}`;
+        block.appendChild(title);
+
+        let table=document.createElement("table");
+        table.id=`table_${year}_${monthIndex}`;
+
+        table.innerHTML=`
+        <tr>
+            <th>ОПЛАТИ ФІРМИ</th>
+            <th>СУМА ОПЛАТИ</th>
+            <th>ДАТА ОПЛАТИ</th>
+            <th></th>
+        </tr>
+        `;
+
+        block.appendChild(table);
+
+        let addBtn=document.createElement("button");
+        addBtn.innerText="➕ Додати";
+        addBtn.className="addBtn";
+        addBtn.onclick=()=>addPaymentRow(year,monthIndex);
+
+        block.appendChild(addBtn);
+
+        calendar.appendChild(block);
+
+        loadPaymentRows(year,monthIndex);
+        return;
+    }
+
+    /* ========= ВИТОРГ ========= */
+
+    let days=new Date(year,monthNum,0).getDate();
+
+    let table=document.createElement("table");
+
+    table.innerHTML=`
+    <tr>
+        <th>ДАТА</th>
+        <th>ОПЛАТИ</th>
+        <th>ТОВАР</th>
+        <th>ЗАРОБІТОК</th>
+    </tr>
+    `;
+
+    let total=0;
+
+    for(let d=1;d<=days;d++){
+
+        let key=`income_${year}-${monthNum}-${d}`;
+        let saved=JSON.parse(localStorage.getItem(key)||"{}");
+
+        let tr=document.createElement("tr");
+
+        function createInput(field,val){
+
+            let input=document.createElement("input");
+            input.value=val || "";
+
+            input.oninput=()=>{
+
+                let data=JSON.parse(localStorage.getItem(key)||"{}");
+
+                if(field==="pay") data.pay=input.value;
+                if(field==="goods") data.goods=input.value;
+                if(field==="profit") data.profit=input.value;
+
+                localStorage.setItem(key,JSON.stringify(data));
+            };
+
+            return input;
+        }
+
+        let tdDate=document.createElement("td");
+        let dateInput=document.createElement("input");
+        dateInput.value=`${d}.${monthNum}.${year}`;
+        dateInput.disabled=true;
+        tdDate.appendChild(dateInput);
+
+        let tdPay=document.createElement("td");
+        tdPay.appendChild(createInput("pay",saved.pay));
+
+        let tdGoods=document.createElement("td");
+        tdGoods.appendChild(createInput("goods",saved.goods));
+
+        let tdProfit=document.createElement("td");
+        tdProfit.appendChild(createInput("profit",saved.profit));
+
+        total += parseFloat(saved.profit || 0);
+
+        tr.appendChild(tdDate);
+        tr.appendChild(tdPay);
+        tr.appendChild(tdGoods);
+        tr.appendChild(tdProfit);
+
+        table.appendChild(tr);
+    }
+
+    calendar.appendChild(table);
+
+    let sum=document.createElement("h3");
+    sum.innerText="Підсумок заробітку: "+total;
+    calendar.appendChild(sum);
+}
+
+/* ===== ОПЛАТИ ===== */
+
+function addPaymentRow(year,monthIndex){
+
+    let key=`payments_rows_${year}_${monthIndex}`;
+    let rows=JSON.parse(localStorage.getItem(key)||"[]");
+
+    rows.push({});
+    localStorage.setItem(key,JSON.stringify(rows));
+
+    loadPaymentRows(year,monthIndex);
+}
+
+function loadPaymentRows(year,monthIndex){
+
+    let key=`payments_rows_${year}_${monthIndex}`;
+    let rows=JSON.parse(localStorage.getItem(key)||"[]");
+
+    let table=document.getElementById(`table_${year}_${monthIndex}`);
+
+    table.querySelectorAll(".dataRow").forEach(r=>r.remove());
+
+    rows.forEach((row,rIndex)=>{
+
+        let tr=document.createElement("tr");
+        tr.className="dataRow";
+
+        function createInput(field){
+
+            let inputKey=`payments_${year}_${monthIndex}_${rIndex}_${field}`;
+
+            let input=document.createElement("input");
+            input.value=localStorage.getItem(inputKey)||"";
+
+            input.oninput=()=>{
+                localStorage.setItem(inputKey,input.value);
+            };
+
+            return input;
+        }
+
+        let td1=document.createElement("td");
+        td1.appendChild(createInput("name"));
+
+        let td2=document.createElement("td");
+        td2.appendChild(createInput("sum"));
+
+        let td3=document.createElement("td");
+        td3.appendChild(createInput("date"));
+
+        let td4=document.createElement("td");
+
+        let del=document.createElement("button");
+        del.innerText="❌";
+
+        del.onclick=()=>{
+            rows.splice(rIndex,1);
+            localStorage.setItem(key,JSON.stringify(rows));
+            loadPaymentRows(year,monthIndex);
+        };
+
+        td4.appendChild(del);
+
+        tr.appendChild(td1);
+        tr.appendChild(td2);
+        tr.appendChild(td3);
+        tr.appendChild(td4);
+
+        table.appendChild(tr);
+    });
+}
+
+</script>
+
+</body>
+</html>
